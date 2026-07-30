@@ -1,0 +1,1811 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>주관식 아웃풋 학습기 (온라인 공유판)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Firebase Compat SDKs for Realtime Multi-User Cloud Sync -->
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+    
+    <style>
+        body {
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+        }
+
+        /* Identical Typography for Mirror Editor, Preview, and Fullscreen Study Mode */
+        .mirror-typography,
+        #doc-content,
+        #mirror-preview-display {
+            font-family: 'Noto Sans KR', 'Inter', -apple-system, sans-serif !important;
+            font-size: 1.05rem !important;
+            line-height: 2.2 !important;
+            color: #1e293b !important;
+            word-break: keep-all !important;
+            white-space: pre-wrap !important;
+            letter-spacing: normal !important;
+            box-sizing: border-box !important;
+            padding: 1.25rem !important;
+            margin: 0 !important;
+        }
+
+        /* Dynamic vertical expansion without inner scrollbars */
+        #doc-content,
+        #mirror-preview-display {
+            overflow: hidden !important;
+            resize: none !important;
+        }
+
+        .study-content-area {
+            white-space: pre-wrap;
+        }
+
+        /* Mode A: Click Recall Chip Styles */
+        .toggle-chip {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 2.2em;
+            padding: 0.12rem 0.5rem;
+            margin: 0 0.15rem;
+            border-radius: 0.375rem;
+            font-weight: 600;
+            cursor: pointer;
+            user-select: none;
+            transition: all 0.2s ease;
+            vertical-align: baseline;
+        }
+        .toggle-hidden {
+            background-color: #e2e8f0;
+            color: #64748b;
+            border: 1.5px dashed #94a3b8;
+        }
+        .toggle-hidden:hover {
+            background-color: #cbd5e1;
+            color: #334155;
+        }
+        .toggle-revealed {
+            background-color: #e0e7ff;
+            color: #3730a3;
+            border: 1.5px solid #818cf8;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+
+        /* Mode B: Direct Input Inline Styles */
+        .inline-blank-input {
+            display: inline-block;
+            vertical-align: baseline;
+            text-align: center;
+            font-family: inherit;
+            font-size: 0.95em;
+            line-height: 1.3;
+            padding: 0.12rem 0.35rem;
+            margin: 0 0.15rem;
+            border-radius: 0.375rem;
+            transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+            outline: none;
+        }
+        .input-default {
+            background-color: #ffffff;
+            border: 1.5px solid #cbd5e1;
+            color: #0f172a;
+        }
+        .input-default:focus {
+            border-color: #6366f1;
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+        }
+        .input-correct {
+            background-color: #f0fdf4 !important;
+            border: 1.5px solid #22c55e !important;
+            color: #15803d !important;
+            font-weight: 700;
+        }
+        .input-incorrect {
+            background-color: #fef2f2 !important;
+            border: 1.5px solid #ef4444 !important;
+            color: #b91c1c !important;
+            font-weight: 700;
+        }
+
+        /* Mirror Mode Tag Styling in Preview */
+        .preview-blank-tag {
+            display: inline;
+            background-color: #e0e7ff;
+            color: #4338ca;
+            border: 1.5px solid #c7d2fe;
+            padding: 0.1em 0.35rem;
+            border-radius: 0.25rem;
+            font-weight: 600;
+            margin: 0 0.1rem;
+            line-height: inherit;
+            vertical-align: baseline;
+        }
+
+        /* Unified Mobile Header Icon Buttons */
+        .header-icon-btn {
+            width: 2.25rem;
+            height: 2.25rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 0.75rem;
+            font-size: 0.875rem;
+            transition: all 0.2s ease;
+            flex-shrink: 0;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50">
+
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2">
+            <!-- Logo & Brand Title with Notebook Study Icon -->
+            <div class="flex items-center gap-2 cursor-pointer shrink-0" onclick="switchToEditView()">
+                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold text-lg sm:text-xl shadow-md shadow-indigo-100">
+                    <i class="fa-solid fa-book-open"></i>
+                </div>
+                <div class="hidden sm:block">
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-lg font-bold text-slate-800 leading-tight">주관식 아웃풋 학습기</h1>
+                        <span id="current-view-badge" class="px-2 py-0.5 text-[10px] font-bold bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-full">편집 모드</span>
+                    </div>
+                    <p class="text-xs text-slate-500">함께 공부하는 실시간 암기 노트</p>
+                </div>
+            </div>
+
+            <!-- Header Action Controls -->
+            <div class="flex items-center gap-1 sm:gap-2">
+                <!-- User Profile Switcher Dropdown & Management Button -->
+                <div class="flex items-center bg-slate-100 p-0.5 sm:p-1 rounded-xl border border-slate-200 gap-0.5">
+                    <i class="fa-solid fa-user-check text-xs text-indigo-600 ml-1 hidden sm:inline"></i>
+                    <select id="profile-select" onchange="changeProfile(this.value)" class="bg-transparent text-xs font-bold text-slate-700 border-none focus:outline-none cursor-pointer max-w-[65px] sm:max-w-[120px] truncate">
+                        <!-- Populated dynamically via JS -->
+                    </select>
+                    <button onclick="openProfileModal()" class="header-icon-btn text-slate-500 hover:text-indigo-600 hover:bg-white !w-7 !h-7 sm:!w-8 sm:!h-8" title="사용자 관리">
+                        <i class="fa-solid fa-user-gear text-xs"></i>
+                    </button>
+                </div>
+
+                <!-- Cloud Sync Status & Settings Button -->
+                <button id="btn-cloud-modal" onclick="openCloudModal()" class="header-icon-btn text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-300 sm:w-auto sm:px-3 sm:py-2" title="실시간 클라우드 공유 설정">
+                    <i id="cloud-status-icon" class="fa-solid fa-cloud text-amber-600 text-xs"></i>
+                    <span id="cloud-status-text" class="hidden sm:inline text-xs font-bold ml-1.5">오프라인</span>
+                </button>
+
+                <!-- Start Study Button -->
+                <button id="btn-toggle-study-view" onclick="toggleStudyView()" class="header-icon-btn text-white bg-indigo-600 hover:bg-indigo-700 sm:w-auto sm:px-3.5 sm:py-2 shadow-sm" title="문제 풀기 시작">
+                    <i id="btn-toggle-study-icon" class="fa-solid fa-play text-xs"></i>
+                    <span id="btn-toggle-study-text" class="hidden sm:inline text-xs font-semibold ml-1.5">문제 풀기</span>
+                </button>
+
+                <div class="h-5 w-px bg-slate-200 mx-0.5 hidden sm:block"></div>
+
+                <!-- New Document Button -->
+                <button onclick="createNewDoc(); switchToEditView();" class="header-icon-btn text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/80 sm:w-auto sm:px-3 sm:py-2" title="새 문제집 작성">
+                    <i class="fa-solid fa-plus text-indigo-600 text-xs"></i>
+                    <span class="hidden xl:inline text-xs font-semibold ml-1.5">새 문제집</span>
+                </button>
+
+                <!-- Library Modal Launcher -->
+                <button onclick="openLibraryModal()" class="header-icon-btn text-slate-700 bg-slate-100 hover:bg-slate-200 sm:w-auto sm:px-3 sm:py-2" title="서재 목록">
+                    <i class="fa-solid fa-folder-open text-indigo-600 text-xs"></i>
+                    <span class="hidden sm:inline text-xs font-medium ml-1.5">서재</span>
+                </button>
+
+                <!-- Local JSON Backup / Restore Button -->
+                <div class="relative">
+                    <button onclick="toggleJsonBackupMenu(event)" title="JSON 백업 / 불러오기" class="header-icon-btn text-slate-600 bg-slate-100 hover:bg-slate-200">
+                        <i class="fa-solid fa-database text-indigo-600 text-xs"></i>
+                    </button>
+                    <div id="json-backup-menu" class="hidden absolute right-0 mt-1 w-36 bg-white border border-slate-200 rounded-xl shadow-lg z-50 p-1 flex flex-col gap-0.5">
+                        <button onclick="exportData(); closeJsonBackupMenu();" class="w-full text-left px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 rounded-lg flex items-center gap-2">
+                            <i class="fa-solid fa-download text-xs text-indigo-600"></i> 백업 저장
+                        </button>
+                        <button onclick="importDataTrigger(); closeJsonBackupMenu();" class="w-full text-left px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 rounded-lg flex items-center gap-2">
+                            <i class="fa-solid fa-upload text-xs text-indigo-600"></i> 불러오기
+                        </button>
+                    </div>
+                </div>
+                <input type="file" id="import-file-input" class="hidden" accept=".json" onchange="importData(event)">
+            </div>
+        </div>
+    </header>
+
+    <main id="view-edit" class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-6 lg:p-8 flex flex-col gap-4 sm:gap-6">
+        
+        <!-- Top Banner -->
+        <div class="bg-indigo-950 text-white rounded-2xl p-3.5 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-indigo-800/80 flex items-center justify-center text-indigo-300 shrink-0">
+                    <i class="fa-solid fa-cloud-arrow-up text-sm sm:text-base"></i>
+                </div>
+                <div>
+                    <h2 class="text-xs sm:text-sm font-bold flex items-center gap-2 flex-wrap">
+                        <span>실시간 공유 편집 모드</span>
+                        <span id="banner-profile-tag" class="text-[10px] bg-indigo-500/50 text-indigo-100 px-2 py-0.5 rounded-md font-normal">작성자: 사용자1</span>
+                        <span id="banner-cloud-status-tag" class="text-[10px] bg-amber-500/30 text-amber-200 border border-amber-400/30 px-2 py-0.5 rounded-md font-semibold">⚠️ 오프라인</span>
+                    </h2>
+                    <p class="text-[11px] sm:text-xs text-indigo-200/80">문제를 작성하고 저장하면 공유 스터디룸에서 상대방과 실시간으로 함께 공부할 수 있습니다.</p>
+                </div>
+            </div>
+            <button onclick="switchToStudyView()" class="px-3.5 py-2 bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-xs rounded-xl transition-all shadow-xs flex items-center justify-center gap-1.5 whitespace-nowrap">
+                <span>🚀 공부 시작하기</span>
+                <i class="fa-solid fa-arrow-right"></i>
+            </button>
+        </div>
+
+        <!-- 50:50 Mirror Layout Container -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 items-stretch flex-1">
+            
+            <!-- Left Side: Problem Editor -->
+            <section class="flex flex-col bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                <div class="p-3 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
+                    <span class="font-bold text-slate-700 text-xs sm:text-sm flex items-center gap-2">
+                        <i class="fa-solid fa-pen-to-square text-indigo-500"></i>
+                        문제 편집창
+                    </span>
+                    <span class="text-[11px] text-slate-400 font-medium">[[단어]]로 빈칸 지정</span>
+                </div>
+
+                <div class="p-3 sm:p-6 flex-1 flex flex-col gap-3 sm:gap-4 bg-slate-50/30">
+                    <!-- Top Inputs Block -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-semibold text-slate-500 mb-1">문제집 제목</label>
+                            <input type="text" id="doc-title" placeholder="예: 행정법 기출 핵심 요약" 
+                                class="w-full px-3 py-2 text-xs sm:text-sm font-bold text-slate-800 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 focus:bg-white transition-all h-9 sm:h-10 box-border">
+                        </div>
+                        <div class="sm:col-span-1">
+                            <label class="block text-xs font-semibold text-slate-500 mb-1">과목 라벨</label>
+                            <input type="text" id="doc-subject" placeholder="예: 행정법" 
+                                class="w-full px-3 py-2 text-xs font-semibold text-indigo-900 bg-indigo-50/50 border border-indigo-200/80 rounded-xl focus:outline-none focus:border-indigo-500 focus:bg-white transition-all h-9 sm:h-10 box-border">
+                        </div>
+                    </div>
+
+                    <!-- Simplified & Sticky Formatting Toolbar -->
+                    <div class="sticky top-[57px] z-10 bg-white/95 backdrop-blur-xs p-1.5 sm:p-2 border border-slate-200 rounded-xl shadow-2xs flex items-center justify-between gap-1 flex-wrap">
+                        <div class="flex items-center gap-1">
+                            <button onclick="makeSelectionBlank()" class="px-2 sm:px-2.5 py-1 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1" title="드래그한 텍스트를 [[빈칸]]으로 변경">
+                                <i class="fa-solid fa-brackets-square text-xs"></i>
+                                <span class="hidden sm:inline">드래그 [[빈칸]]</span>
+                                <span class="sm:hidden">[[ ]]</span>
+                            </button>
+                            <button onclick="autoGenerateBlanks()" class="px-2 sm:px-2.5 py-1 bg-amber-50 text-amber-700 hover:bg-amber-100 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1" title="주요 단어 자동 빈칸 변환">
+                                <i class="fa-solid fa-wand-magic-sparkles text-xs"></i>
+                                <span class="hidden sm:inline">AI 자동 빈칸</span>
+                                <span class="sm:hidden">AI 빈칸</span>
+                            </button>
+                            <button onclick="removeAllBlanks()" class="px-2 sm:px-2.5 py-1 bg-slate-100 text-slate-600 hover:bg-slate-200 rounded-lg text-xs font-medium transition-colors" title="모든 빈칸 해제">
+                                <span class="hidden sm:inline">빈칸 해제</span>
+                                <span class="sm:hidden">해제</span>
+                            </button>
+                        </div>
+                        <button onclick="saveCurrentDoc()" class="px-2.5 sm:px-3 py-1 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-xs font-bold transition-all flex items-center gap-1 shadow-2xs">
+                            <i id="btn-save-icon-top" class="fa-solid fa-floppy-disk text-xs"></i>
+                            <span id="btn-save-text-top" class="hidden sm:inline">서재에 저장</span>
+                            <span class="sm:hidden">저장</span>
+                        </button>
+                    </div>
+
+                    <!-- Editor Textarea Block -->
+                    <div class="w-full flex flex-col gap-1.5 min-h-[350px] flex-1">
+                        <label class="block text-xs font-semibold text-slate-500">지문 본문</label>
+                        <textarea id="doc-content" placeholder="학습할 지문을 자유롭게 입력하거나 붙여넣으세요. 빈칸으로 만들고 싶은 단어는 [[핵심단어]] 처럼 대괄호 두 개로 감싸주세요." 
+                            class="mirror-typography w-full border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 font-normal bg-white shadow-2xs box-border"></textarea>
+                    </div>
+
+                    <!-- Bottom Save Actions -->
+                    <div class="flex items-center gap-2 pt-1 h-10 box-border">
+                        <button onclick="saveCurrentDoc()" class="flex-1 h-10 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs sm:text-sm font-bold shadow-xs transition-all flex items-center justify-center gap-1.5">
+                            <i id="btn-save-icon-main" class="fa-solid fa-floppy-disk"></i>
+                            <span id="btn-save-text-main">서재에 저장하기</span>
+                        </button>
+                        <button onclick="createNewDoc()" class="px-3.5 h-10 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs sm:text-sm font-medium transition-all flex items-center justify-center">
+                            새로 쓰기
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Side: Real-time Mirror Preview Pane -->
+            <section class="hidden lg:flex flex-col bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                <div class="p-3.5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
+                    <span class="font-bold text-slate-700 text-sm flex items-center gap-2">
+                        <i class="fa-solid fa-eye text-emerald-500"></i>
+                        실시간 거울 미리보기
+                    </span>
+                    <span class="text-xs text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md font-semibold">동일 규격 반영</span>
+                </div>
+
+                <div class="p-4 sm:p-6 flex-1 flex flex-col gap-4 bg-slate-50/30">
+                    <div class="flex flex-col gap-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">미리보기 제목</label>
+                                <div class="w-full px-3.5 py-2 text-sm font-bold text-slate-800 bg-slate-100/70 border border-slate-200/80 rounded-xl h-10 box-border flex items-center justify-between truncate">
+                                    <span id="preview-title-display" class="truncate">제목 없는 문제집</span>
+                                </div>
+                            </div>
+                            <div class="sm:col-span-1">
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">과목 라벨</label>
+                                <div id="preview-subject-badge" class="w-full px-3.5 py-2 text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl h-10 box-border flex items-center justify-center truncate">
+                                    과목 미지정
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-2 flex-wrap h-8">
+                            <div class="flex items-center gap-2">
+                                <span id="preview-blank-count" class="px-2.5 py-1 text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 rounded-lg h-8 box-border flex items-center gap-1">
+                                    <i class="fa-solid fa-list-check"></i>
+                                    <span id="preview-blank-count-text">빈칸 0개</span>
+                                </span>
+                                <span id="preview-sync-badge" class="px-2.5 py-1 text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg h-8 box-border flex items-center gap-1">
+                                    <i id="preview-sync-icon" class="fa-solid fa-hard-drive text-[10px] text-amber-600"></i>
+                                    <span id="preview-sync-text">오프라인</span>
+                                </span>
+                            </div>
+                            <button onclick="switchToStudyView()" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-lg transition-all flex items-center gap-1.5 h-8 box-border shadow-2xs">
+                                <i class="fa-solid fa-play"></i>
+                                <span>이 상태로 공부 시작</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Mirror Content Display Container Block -->
+                    <div class="w-full flex flex-col gap-1.5 min-h-[380px] flex-1">
+                        <label class="block text-xs font-semibold text-slate-500">미리보기 본문</label>
+                        <div id="mirror-preview-display" class="mirror-typography study-content-area w-full bg-white border border-slate-200 rounded-xl shadow-2xs box-border">
+                        </div>
+                    </div>
+
+                    <div class="pt-1 flex items-center justify-between h-10 box-border">
+                        <p class="text-xs text-slate-500 flex items-center h-10">미리보기가 마음에 드시나요?</p>
+                        <button onclick="switchToStudyView()" class="px-4 h-10 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-xs transition-all flex items-center justify-center gap-1.5 whitespace-nowrap box-border">
+                            <i class="fa-solid fa-play"></i>
+                            <span>이 상태로 공부 시작</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <main id="view-study" class="hidden flex-1 max-w-7xl w-full mx-auto p-2 sm:p-6 lg:p-8 flex flex-col gap-3 sm:gap-6">
+        
+        <!-- Ultra-Compact Sticky Header on Mobile (One-line icons as requested in image reference) -->
+        <div class="bg-white/95 backdrop-blur-md rounded-2xl border border-slate-200 p-2.5 sm:p-4 shadow-sm sticky top-14 sm:top-20 z-20 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            
+            <!-- Row 1: Title, Tags & Simplified Navigation -->
+            <div class="flex items-center justify-between gap-2 w-full sm:w-auto">
+                <div class="flex items-center gap-1.5 min-w-0 flex-1">
+                    <span id="study-mode-doc-subject" class="text-[10px] font-bold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded shrink-0">과목</span>
+                    <h2 id="study-mode-doc-title" class="text-xs sm:text-base font-bold text-slate-800 truncate">제목 없는 문제집</h2>
+                    <span id="study-mode-doc-owner" class="text-[9px] font-bold text-purple-700 bg-purple-50 px-1.5 py-0.2 rounded border border-purple-100 shrink-0 hidden sm:inline">작성자: 사용자1</span>
+                </div>
+
+                <!-- Back to Edit View Button (Simplified to Arrow-only on mobile) -->
+                <button onclick="switchToEditView()" class="px-2 py-1 sm:px-3 sm:py-1.5 bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs rounded-xl shadow-2xs transition-colors flex items-center gap-1 shrink-0" title="편집 모드로 돌아가기">
+                    <i class="fa-solid fa-arrow-left text-xs"></i>
+                    <span class="hidden sm:inline">편집 모드로</span>
+                </button>
+            </div>
+
+            <!-- Row 2: Study Mode Tabs, Action Icons & Mini Progress Bar in 1 Line -->
+            <div class="flex items-center justify-between gap-1.5 sm:gap-4 flex-wrap border-t border-slate-100 pt-1.5 sm:pt-0 sm:border-t-0">
+                
+                <!-- Compact Mode Tabs -->
+                <div class="bg-slate-100 p-0.5 sm:p-1 rounded-xl flex items-center gap-0.5 shrink-0">
+                    <button id="tab-toggle" onclick="switchStudyMode('toggle')" class="px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg text-xs font-bold transition-all shadow-xs bg-white text-indigo-700" title="클릭 회상 모드">
+                        <i class="fa-solid fa-eye text-xs"></i>
+                        <span class="hidden sm:inline ml-1">클릭 회상</span>
+                    </button>
+                    <button id="tab-input" onclick="switchStudyMode('input')" class="px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all" title="직접 입력 채점">
+                        <i class="fa-solid fa-keyboard text-xs"></i>
+                        <span class="hidden sm:inline ml-1">직접 입력</span>
+                    </button>
+                </div>
+
+                <!-- Mode A Controls (Toggle: Icon-focused on Mobile) -->
+                <div id="toggle-controls" class="flex items-center gap-1">
+                    <button onclick="revealAllToggleBlanks()" class="p-1.5 sm:px-3 sm:py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-xs rounded-xl transition-colors flex items-center gap-1" title="모두 정답 보기">
+                        <i class="fa-solid fa-eye text-xs"></i>
+                        <span class="hidden sm:inline">모두 보기</span>
+                    </button>
+                    <button onclick="hideAllToggleBlanks()" class="p-1.5 sm:px-3 sm:py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold text-xs rounded-xl transition-colors flex items-center gap-1" title="모두 가리기">
+                        <i class="fa-solid fa-eye-slash text-xs"></i>
+                        <span class="hidden sm:inline">모두 가리기</span>
+                    </button>
+                </div>
+
+                <!-- Mode B Controls (Direct Input) -->
+                <div id="input-controls" class="flex items-center gap-1 hidden">
+                    <button onclick="gradeAllInputs()" class="p-1.5 sm:px-3 sm:py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-2xs transition-colors flex items-center gap-1" title="전체 채점하기">
+                        <i class="fa-solid fa-check text-xs"></i>
+                        <span class="hidden sm:inline">채점하기</span>
+                    </button>
+                    <button onclick="showInputAnswers()" class="p-1.5 sm:px-3 sm:py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-xs rounded-xl transition-colors flex items-center gap-1" title="모든 정답 보기">
+                        <i class="fa-solid fa-key text-xs"></i>
+                        <span class="hidden sm:inline">정답 보기</span>
+                    </button>
+                    <button onclick="resetInputs()" class="p-1.5 sm:px-3 sm:py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold text-xs rounded-xl transition-colors flex items-center gap-1" title="다시 풀기">
+                        <i class="fa-solid fa-rotate-right text-xs"></i>
+                        <span class="hidden sm:inline">다시 풀기</span>
+                    </button>
+                </div>
+
+                <!-- Compact Progress Indicator -->
+                <div class="flex items-center gap-1.5 shrink-0 ml-auto sm:ml-0">
+                    <div class="w-12 sm:w-24 bg-slate-100 rounded-full h-2 overflow-hidden border border-slate-200/60">
+                        <div id="progress-bar" class="bg-indigo-600 h-full rounded-full transition-all duration-300" style="width: 0%;"></div>
+                    </div>
+                    <span id="progress-text" class="text-[10px] sm:text-xs font-bold text-slate-600 whitespace-nowrap">0% (0/0)</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Study Text Container -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-10">
+            <div id="study-display" class="mirror-typography study-content-area min-h-[350px]">
+            </div>
+        </div>
+    </main>
+
+    <main id="view-library-fullscreen" class="hidden flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 flex flex-col gap-6">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <button onclick="switchToEditView()" class="p-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors">
+                    <i class="fa-solid fa-arrow-left"></i>
+                </button>
+                <div>
+                    <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-book-open text-indigo-600"></i>
+                        공유 서재 전체 목록
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-0.5">함께 작성한 과목별 문제집 라이브러리입니다.</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 w-full sm:w-auto">
+                <button onclick="createNewDoc(); switchToEditView();" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-xs transition-all flex items-center justify-center gap-1.5 flex-1 sm:flex-none">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>새 문제집 작성</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="relative sm:col-span-1 w-full">
+                <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                <input type="text" id="library-search-input" oninput="renderFullLibraryGrid()" placeholder="제목, 내용, 과목 검색..." 
+                    class="w-full pl-11 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-indigo-500 transition-all shadow-2xs">
+            </div>
+            <select id="library-subject-filter" onchange="renderFullLibraryGrid()" class="py-2.5 px-3 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-indigo-500">
+                <option value="ALL">모든 과목 전체보기</option>
+            </select>
+            <select id="library-owner-filter" onchange="renderFullLibraryGrid()" class="py-2.5 px-3 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-indigo-500">
+                <option value="ALL">모든 작성자 보기</option>
+            </select>
+        </div>
+
+        <div id="full-library-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        </div>
+    </main>
+
+    <!-- LIBRARY QUICK POPUP MODAL -->
+    <div id="library-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden flex flex-col max-h-[80vh]">
+            <div class="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                    <i class="fa-solid fa-folder text-indigo-600"></i>
+                    공유 문제집 서재
+                </h3>
+                <button onclick="closeLibraryModal()" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="p-3 bg-indigo-50/80 border-b border-indigo-100 flex items-center justify-between">
+                <span class="text-xs text-indigo-900 font-medium">더 넓은 화면에서 전체 문제집을 확인하세요!</span>
+                <button onclick="closeLibraryModal(); switchToFullLibraryView();" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-lg shadow-2xs transition-colors flex items-center gap-1">
+                    <i class="fa-solid fa-expand"></i>
+                    <span>전체 목록보기</span>
+                </button>
+            </div>
+            
+            <div id="library-list" class="p-4 overflow-y-auto flex-1 flex flex-col gap-2">
+            </div>
+
+            <div class="p-3.5 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
+                <button onclick="createNewDoc(); closeLibraryModal();" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800">
+                    + 새 문제집 추가
+                </button>
+                <button onclick="closeLibraryModal()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium text-xs rounded-lg transition-colors">
+                    닫기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- USER PROFILE MANAGEMENT MODAL -->
+    <div id="profile-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden flex flex-col">
+            <div class="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                    <i class="fa-solid fa-user-gear text-indigo-600"></i>
+                    사용자(프로필) 관리 및 추가
+                </h3>
+                <button onclick="closeProfileModal()" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="p-5 flex flex-col gap-4 text-xs">
+                <div class="p-3 bg-indigo-50 border border-indigo-100 rounded-xl text-indigo-900 leading-relaxed">
+                    사용자 이름을 자유롭게 수정하거나 새로운 학습자를 추가할 수 있습니다.
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1.5">새 사용자 추가</label>
+                    <div class="flex items-center gap-2">
+                        <input type="text" id="new-profile-input" placeholder="예: 사용자3" 
+                            class="flex-1 p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800 focus:outline-none focus:border-indigo-500">
+                        <button onclick="addNewProfile()" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-xs transition-colors whitespace-nowrap">
+                            <i class="fa-solid fa-plus mr-1"></i>추가
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1.5">등록된 사용자 목록</label>
+                    <div id="profile-manage-list" class="flex flex-col gap-2 max-h-56 overflow-y-auto p-1">
+                    </div>
+                </div>
+
+                <div class="pt-2 border-t border-slate-100 flex justify-end">
+                    <button onclick="closeProfileModal()" class="px-5 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl transition-colors">
+                        완료
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- CLOUD ROOM SYNC SETTINGS MODAL -->
+    <div id="cloud-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden flex flex-col">
+            <div class="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                    <i class="fa-solid fa-cloud text-indigo-600"></i>
+                    실시간 클라우드 스터디룸 설정
+                </h3>
+                <button onclick="closeCloudModal()" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="p-5 flex flex-col gap-4 text-xs">
+                <div class="p-3 bg-indigo-50 border border-indigo-100 rounded-xl text-indigo-900 leading-relaxed">
+                    상대방과 같은 <b>공유 스터디룸 코드</b>를 사용하면 인터넷을 통해 서로 만든 문제집이 실시간으로 동기화됩니다.
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">우리만의 스터디룸 코드</label>
+                    <input type="text" id="cloud-room-id" placeholder="예: study-room-2026" oninput="checkRoomShortcut(this.value)"
+                        class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-indigo-600 focus:outline-none focus:border-indigo-500">
+                    <p class="text-[11px] text-slate-400 mt-1">상대방과 똑같은 스터디룸 코드를 입력해주세요.</p>
+                </div>
+
+                <!-- Collapsible Firebase Config Block -->
+                <div id="firebase-config-container" class="p-3 bg-slate-50 border border-slate-200 rounded-xl flex flex-col gap-2">
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-slate-700">Firebase Realtime DB 설정</span>
+                        <button type="button" onclick="toggleFirebaseConfigBox()" class="text-[11px] font-bold text-indigo-600 hover:underline">
+                            <span id="fb-config-toggle-text">⚙️ 설정 변경/확인</span>
+                        </button>
+                    </div>
+
+                    <div id="firebase-saved-badge" class="hidden p-2 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-[11px] font-bold flex items-center justify-between">
+                        <div class="flex items-center gap-1.5">
+                            <i class="fa-solid fa-circle-check text-emerald-600"></i>
+                            <span>Firebase DB 연동 정보 등록됨</span>
+                        </div>
+                    </div>
+
+                    <div id="firebase-config-wrapper" class="hidden flex flex-col gap-1 mt-1">
+                        <p class="text-slate-500 text-[11px]">Firebase 콘솔의 웹 SDK 연동 코드를 복사해서 그대로 붙여넣어 주세요.</p>
+                        <textarea id="firebase-config-input" rows="4" placeholder='{"apiKey": "...", "databaseURL": "..."}' 
+                            class="w-full p-2 text-[11px] font-mono bg-white border border-slate-200 rounded-lg focus:outline-none"></textarea>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 pt-1">
+                    <button onclick="saveCloudSettings()" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-xs transition-colors">
+                        설정 저장 및 동기화 시작
+                    </button>
+                    <button id="btn-disconnect-cloud" onclick="disconnectCloudSync()" class="hidden px-3 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold rounded-xl transition-colors whitespace-nowrap" title="클라우드 연동을 해제하고 로컬 모드로 전환합니다">
+                        <i class="fa-solid fa-plug-circle-xmark mr-1"></i>연동 해제
+                    </button>
+                    <button onclick="closeCloudModal()" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl transition-colors">
+                        취소
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-6 right-6 bg-slate-800 text-white px-4 py-2.5 rounded-xl text-xs font-medium shadow-lg transition-all duration-300 opacity-0 transform translate-y-2 pointer-events-none z-50 flex items-center gap-2">
+        <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400"></i>
+        <span id="toast-msg">메시지</span>
+    </div>
+
+    <script>
+        let documents = [];
+        let profiles = ['사용자1', '사용자2'];
+        let currentDocId = null;
+        let currentView = 'edit'; // 'edit' | 'study' | 'library-full'
+        let studyMode = 'toggle'; // 'toggle' | 'input'
+        let currentProfile = '사용자1';
+        let roomId = '';
+        let dbRef = null;
+
+        // onion10 preset Firebase Realtime DB configuration
+        const DEFAULT_ONION_CONFIG = {
+            "apiKey": "AIzaSyCMcFSFT_iHYiMay8Bq6J23gvErssVLmVc",
+            "authDomain": "study-tool-web.firebaseapp.com",
+            "databaseURL": "https://study-tool-web-default-rtdb.firebaseio.com",
+            "projectId": "study-tool-web",
+            "storageBucket": "study-tool-web.firebasestorage.app",
+            "messagingSenderId": "237402798420",
+            "appId": "1:237402798420:web:b1480ed89230ed129430c1"
+        };
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadSavedProfiles();
+            loadDocumentsFromStorage();
+            initCloudSync();
+
+            // Editor Live Sync Listeners
+            const docContent = document.getElementById('doc-content');
+            const docTitle = document.getElementById('doc-title');
+            const docSubject = document.getElementById('doc-subject');
+
+            if (docContent) docContent.addEventListener('input', updateMirrorPreview);
+            if (docTitle) docTitle.addEventListener('input', updateMirrorPreview);
+            if (docSubject) docSubject.addEventListener('input', updateMirrorPreview);
+
+            window.addEventListener('resize', syncEditorAndPreviewHeights);
+
+            switchToEditView();
+        });
+
+        function syncEditorAndPreviewHeights() {
+            const docContent = document.getElementById('doc-content');
+            const previewDisplay = document.getElementById('mirror-preview-display');
+            if (!docContent || !previewDisplay) return;
+
+            docContent.style.height = 'auto';
+            const calculatedHeight = Math.max(350, docContent.scrollHeight);
+            docContent.style.height = calculatedHeight + 'px';
+            previewDisplay.style.height = calculatedHeight + 'px';
+        }
+
+        function loadSavedProfiles() {
+            const savedList = localStorage.getItem('study_profiles_list_local');
+            if (savedList) {
+                try {
+                    profiles = JSON.parse(savedList);
+                } catch (e) {
+                    profiles = ['사용자1', '사용자2'];
+                }
+            } else {
+                profiles = ['사용자1', '사용자2'];
+            }
+
+            const savedProf = localStorage.getItem('study_profile_local');
+            if (savedProf && profiles.includes(savedProf)) {
+                currentProfile = savedProf;
+            } else {
+                currentProfile = profiles[0];
+            }
+
+            renderProfileSelectDropdown();
+            updateProfileBadges();
+        }
+
+        function saveProfilesToStorage() {
+            localStorage.setItem('study_profiles_list_local', JSON.stringify(profiles));
+            localStorage.setItem('study_profile_local', currentProfile);
+            renderProfileSelectDropdown();
+            updateProfileBadges();
+            if (currentView === 'library-full') renderFullLibraryGrid();
+            syncToCloud();
+        }
+
+        function renderProfileSelectDropdown() {
+            const select = document.getElementById('profile-select');
+            if (!select) return;
+
+            select.innerHTML = profiles.map(p => 
+                `<option value="${escapeHtml(p)}" ${p === currentProfile ? 'selected' : ''}>${escapeHtml(p)}</option>`
+            ).join('');
+        }
+
+        function changeProfile(newProf) {
+            if (!profiles.includes(newProf)) return;
+            currentProfile = newProf;
+            localStorage.setItem('study_profile_local', newProf);
+            updateProfileBadges();
+            showToast(`'${newProf}'(으)로 변경되었습니다.`);
+            
+            if (currentView === 'library-full') renderFullLibraryGrid();
+        }
+
+        function updateProfileBadges() {
+            const tag = document.getElementById('banner-profile-tag');
+            if (tag) tag.textContent = `작성자: ${currentProfile}`;
+
+            const ownerStudyTag = document.getElementById('study-mode-doc-owner');
+            if (ownerStudyTag && currentView === 'study') {
+                const doc = documents.find(d => d.id === currentDocId);
+                const ownerName = doc ? (doc.ownerProfile || currentProfile) : currentProfile;
+                ownerStudyTag.textContent = `작성자: ${ownerName}`;
+            }
+        }
+
+        function openProfileModal() {
+            renderProfileManageList();
+            document.getElementById('new-profile-input').value = '';
+            document.getElementById('profile-modal').classList.remove('hidden');
+        }
+
+        function closeProfileModal() {
+            document.getElementById('profile-modal').classList.add('hidden');
+        }
+
+        function renderProfileManageList() {
+            const listEl = document.getElementById('profile-manage-list');
+            if (!listEl) return;
+
+            listEl.innerHTML = profiles.map((p, index) => `
+                <div class="flex items-center justify-between p-2.5 bg-slate-50 border border-slate-200 rounded-xl">
+                    <div class="flex items-center gap-2">
+                        <span class="font-bold text-slate-800 text-xs">${escapeHtml(p)}</span>
+                        ${p === currentProfile ? '<span class="text-[10px] font-bold bg-indigo-100 text-indigo-700 px-1.5 py-0.2 rounded">접속중</span>' : ''}
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <button onclick="editProfileName(${index})" class="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-white rounded-lg transition-colors" title="이름 수정">
+                            <i class="fa-solid fa-pen"></i>
+                        </button>
+                        ${profiles.length > 1 ? `
+                            <button onclick="deleteProfileName(${index})" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-white rounded-lg transition-colors" title="삭제">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        ` : ''}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function addNewProfile() {
+            const input = document.getElementById('new-profile-input');
+            const newName = input ? input.value.trim() : '';
+
+            if (!newName) {
+                showToast('추가할 사용자 이름을 입력해주세요.');
+                return;
+            }
+
+            if (profiles.includes(newName)) {
+                showToast('이미 존재하는 이름입니다.');
+                return;
+            }
+
+            profiles.push(newName);
+            currentProfile = newName;
+            input.value = '';
+
+            saveProfilesToStorage();
+            renderProfileManageList();
+            showToast(`새 사용자 '${newName}'이(가) 추가되었습니다.`);
+        }
+
+        function editProfileName(index) {
+            const oldName = profiles[index];
+            const inputName = prompt(`'${oldName}' 사용자의 새로운 이름을 입력해주세요:`, oldName);
+            
+            if (inputName === null) return;
+            const trimmed = inputName.trim();
+
+            if (!trimmed) {
+                showToast('사용자 이름은 비워둘 수 없습니다.');
+                return;
+            }
+
+            if (trimmed !== oldName && profiles.includes(trimmed)) {
+                showToast('이미 사용 중인 이름입니다.');
+                return;
+            }
+
+            profiles[index] = trimmed;
+            if (currentProfile === oldName) {
+                currentProfile = trimmed;
+            }
+
+            documents.forEach(doc => {
+                if (doc.ownerProfile === oldName) {
+                    doc.ownerProfile = trimmed;
+                }
+            });
+
+            saveDocumentsToStorage();
+            saveProfilesToStorage();
+            renderProfileManageList();
+            showToast(`이름이 '${trimmed}'(으)로 변경되었습니다.`);
+        }
+
+        function deleteProfileName(index) {
+            if (profiles.length <= 1) {
+                showToast('최소 한 명 이상의 사용자가 존재해야 합니다.');
+                return;
+            }
+
+            const targetName = profiles[index];
+            profiles.splice(index, 1);
+
+            if (currentProfile === targetName) {
+                currentProfile = profiles[0];
+            }
+
+            saveProfilesToStorage();
+            renderProfileManageList();
+            showToast(`사용자 '${targetName}'이(가) 삭제되었습니다.`);
+        }
+
+        /* Initial load: Editor is clean & empty with placeholder guidance */
+        function loadDocumentsFromStorage() {
+            const stored = localStorage.getItem('study_output_docs_local');
+            if (stored) {
+                try {
+                    documents = JSON.parse(stored);
+                } catch (e) {
+                    documents = [];
+                }
+            } else {
+                documents = [];
+            }
+
+            if (documents.length > 0) {
+                loadDocument(documents[0].id);
+            } else {
+                createNewDoc();
+            }
+        }
+
+        function saveDocumentsToStorage() {
+            localStorage.setItem('study_output_docs_local', JSON.stringify(documents));
+            syncToCloud();
+        }
+
+        function syncToCloud() {
+            if (dbRef) {
+                dbRef.set({
+                    documents: documents,
+                    profiles: profiles,
+                    updatedAt: new Date().toISOString()
+                }).catch(err => console.error("Cloud sync write error:", err));
+            }
+        }
+
+        function parseFirebaseConfigInput(inputStr) {
+            if (!inputStr) return null;
+            
+            try {
+                return JSON.parse(inputStr);
+            } catch (e) {}
+
+            const match = inputStr.match(/\{[\s\S]*\}/);
+            if (!match) return null;
+
+            let objStr = match[0];
+            objStr = objStr.replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":');
+            objStr = objStr.replace(/,\s*([}\]])/g, '$1');
+
+            try {
+                return JSON.parse(objStr);
+            } catch (e) {
+                console.error("Config extraction failed:", e);
+                return null;
+            }
+        }
+
+        function initCloudSync() {
+            const savedRoom = localStorage.getItem('study_cloud_room');
+            if (!savedRoom) {
+                updateSyncStatusUI(false, '', '로컬 저장 모드');
+                return;
+            }
+
+            roomId = savedRoom;
+
+            if (roomId === 'onion10') {
+                localStorage.setItem('study_firebase_config', JSON.stringify(DEFAULT_ONION_CONFIG, null, 2));
+            }
+
+            const roomInput = document.getElementById('cloud-room-id');
+            if (roomInput) {
+                roomInput.value = roomId;
+                checkRoomShortcut(roomId);
+            }
+
+            const savedFirebaseConfigStr = localStorage.getItem('study_firebase_config');
+            const savedBadge = document.getElementById('firebase-saved-badge');
+            const configWrapper = document.getElementById('firebase-config-wrapper');
+
+            if (savedFirebaseConfigStr) {
+                if (savedBadge) savedBadge.classList.remove('hidden');
+                if (configWrapper) configWrapper.classList.add('hidden');
+
+                const fbConfigInput = document.getElementById('firebase-config-input');
+                if (fbConfigInput) fbConfigInput.value = savedFirebaseConfigStr;
+
+                const configObj = parseFirebaseConfigInput(savedFirebaseConfigStr);
+                if (configObj) {
+                    try {
+                        if (window.firebase) {
+                            if (!firebase.apps.length) {
+                                firebase.initializeApp(configObj);
+                            }
+                            const db = firebase.database();
+                            dbRef = db.ref(`rooms/${roomId}`);
+                            
+                            dbRef.on('value', (snapshot) => {
+                                updateSyncStatusUI(true, roomId);
+                                const cloudData = snapshot.val();
+                                if (cloudData) {
+                                    if (Array.isArray(cloudData.documents)) {
+                                        documents = cloudData.documents;
+                                        if (currentDocId) {
+                                            const exists = documents.find(d => d.id === currentDocId);
+                                            if (exists) loadDocument(currentDocId);
+                                        }
+                                    }
+                                    if (Array.isArray(cloudData.profiles) && cloudData.profiles.length > 0) {
+                                        profiles = cloudData.profiles;
+                                        if (!profiles.includes(currentProfile)) {
+                                            currentProfile = profiles[0];
+                                        }
+                                        renderProfileSelectDropdown();
+                                        updateProfileBadges();
+                                        renderProfileManageList();
+                                    }
+                                    if (currentView === 'library-full') renderFullLibraryGrid();
+                                }
+                            }, (err) => {
+                                console.error("Firebase sync error:", err);
+                                updateSyncStatusUI(false, roomId, "보안 규칙/Config 오류");
+                            });
+                        } else {
+                            updateSyncStatusUI(false, roomId, "Firebase SDK 미로드");
+                        }
+                    } catch (err) {
+                        console.error("Firebase init error:", err);
+                        updateSyncStatusUI(false, roomId, "설정 연결 오류");
+                    }
+                } else {
+                    updateSyncStatusUI(false, roomId, "설정값 형식 오류");
+                }
+            } else {
+                if (savedBadge) savedBadge.classList.add('hidden');
+                if (configWrapper) configWrapper.classList.remove('hidden');
+                updateSyncStatusUI(false, roomId);
+            }
+        }
+
+        function checkRoomShortcut(val) {
+            const configContainer = document.getElementById('firebase-config-container');
+            const roomVal = (val || '').trim();
+            
+            if (roomVal === 'onion10') {
+                if (configContainer) configContainer.classList.add('hidden');
+            } else {
+                if (configContainer) configContainer.classList.remove('hidden');
+            }
+        }
+
+        function updateSyncStatusUI(isConnected, roomName = '', errorMsg = '') {
+            const cloudIcon = document.getElementById('cloud-status-icon');
+            const cloudText = document.getElementById('cloud-status-text');
+            const cloudBtn = document.getElementById('btn-cloud-modal');
+            
+            const bannerTag = document.getElementById('banner-cloud-status-tag');
+            const previewBadge = document.getElementById('preview-sync-badge');
+            const previewIcon = document.getElementById('preview-sync-icon');
+            const previewText = document.getElementById('preview-sync-text');
+
+            const topSaveText = document.getElementById('btn-save-text-top');
+            const mainSaveText = document.getElementById('btn-save-text-main');
+
+            const btnDisconnect = document.getElementById('btn-disconnect-cloud');
+
+            if (isConnected) {
+                if (cloudBtn) {
+                    cloudBtn.className = "header-icon-btn text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 sm:w-auto sm:px-3 sm:py-2 shadow-2xs";
+                }
+                if (cloudIcon) cloudIcon.className = "fa-solid fa-cloud text-emerald-600 text-xs";
+                if (cloudText) cloudText.textContent = `온라인 [${roomName}]`;
+
+                if (bannerTag) {
+                    bannerTag.className = "text-[10px] bg-emerald-500/30 text-emerald-200 border border-emerald-400/30 px-2 py-0.5 rounded-md font-semibold";
+                    bannerTag.textContent = `🟢 온라인 동기화 중 (${roomName})`;
+                }
+
+                if (previewBadge) previewBadge.className = "px-2.5 py-1 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg h-8 box-border flex items-center gap-1";
+                if (previewIcon) previewIcon.className = "fa-solid fa-sync fa-spin text-[10px] text-emerald-600";
+                if (previewText) previewText.textContent = "실시간 동기화 중";
+
+                if (topSaveText) topSaveText.textContent = "클라우드 저장";
+                if (mainSaveText) mainSaveText.textContent = "클라우드에 저장하기";
+
+                if (btnDisconnect) btnDisconnect.classList.remove('hidden');
+            } else {
+                if (cloudBtn) {
+                    cloudBtn.className = "header-icon-btn text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-300 sm:w-auto sm:px-3 sm:py-2 shadow-2xs";
+                }
+                if (cloudIcon) cloudIcon.className = "fa-solid fa-cloud text-amber-600 text-xs";
+                if (cloudText) cloudText.textContent = "오프라인";
+
+                if (bannerTag) {
+                    bannerTag.className = "text-[10px] bg-amber-500/30 text-amber-200 border border-amber-400/30 px-2 py-0.5 rounded-md font-semibold";
+                    bannerTag.textContent = errorMsg ? `⚠️ 오프라인 (${errorMsg})` : "⚠️ 오프라인 (로컬 저장)";
+                }
+
+                if (previewBadge) previewBadge.className = "px-2.5 py-1 text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg h-8 box-border flex items-center gap-1";
+                if (previewIcon) previewIcon.className = "fa-solid fa-hard-drive text-[10px] text-amber-600";
+                if (previewText) previewText.textContent = "오프라인";
+
+                if (topSaveText) topSaveText.textContent = "서재에 저장";
+                if (mainSaveText) mainSaveText.textContent = "서재에 저장하기";
+
+                if (btnDisconnect) btnDisconnect.classList.add('hidden');
+            }
+        }
+
+        function openCloudModal() {
+            const savedRoom = localStorage.getItem('study_cloud_room') || '';
+            const roomInput = document.getElementById('cloud-room-id');
+            if (roomInput) {
+                roomInput.value = savedRoom;
+                checkRoomShortcut(savedRoom);
+            }
+
+            const savedConfig = localStorage.getItem('study_firebase_config');
+            const savedBadge = document.getElementById('firebase-saved-badge');
+            const wrapper = document.getElementById('firebase-config-wrapper');
+
+            if (savedConfig) {
+                if (savedBadge) savedBadge.classList.remove('hidden');
+                if (wrapper) wrapper.classList.add('hidden');
+                const fbInput = document.getElementById('firebase-config-input');
+                if (fbInput) fbInput.value = savedConfig;
+            } else {
+                if (savedBadge) savedBadge.classList.add('hidden');
+                if (wrapper) wrapper.classList.remove('hidden');
+            }
+
+            document.getElementById('cloud-modal').classList.remove('hidden');
+        }
+
+        function closeCloudModal() {
+            document.getElementById('cloud-modal').classList.add('hidden');
+        }
+
+        function toggleFirebaseConfigBox() {
+            const wrapper = document.getElementById('firebase-config-wrapper');
+            if (wrapper) wrapper.classList.toggle('hidden');
+        }
+
+        function saveCloudSettings() {
+            const roomInput = document.getElementById('cloud-room-id');
+            const configInput = document.getElementById('firebase-config-input');
+
+            const inputRoom = roomInput ? roomInput.value.trim() : '';
+            let inputConfigStr = configInput ? configInput.value.trim() : '';
+
+            if (!inputRoom) {
+                showToast('스터디룸 코드를 입력해주세요.');
+                return;
+            }
+
+            if (inputRoom === 'onion10') {
+                inputConfigStr = JSON.stringify(DEFAULT_ONION_CONFIG, null, 2);
+            } else if (!inputConfigStr) {
+                const savedConfig = localStorage.getItem('study_firebase_config');
+                if (savedConfig) {
+                    inputConfigStr = savedConfig;
+                } else {
+                    showToast('Firebase DB 설정값을 입력해주세요.');
+                    return;
+                }
+            }
+
+            const configObj = parseFirebaseConfigInput(inputConfigStr);
+            if (!configObj) {
+                showToast('Firebase Config(JSON) 형식이 올바르지 않습니다.');
+                return;
+            }
+
+            localStorage.setItem('study_cloud_room', inputRoom);
+            localStorage.setItem('study_firebase_config', JSON.stringify(configObj, null, 2));
+
+            closeCloudModal();
+            initCloudSync();
+            showToast('클라우드 동기화가 설정되었습니다.');
+        }
+
+        /* Disconnect cloud sync & Reset to local storage profiles & docs */
+        function disconnectCloudSync() {
+            if (dbRef) {
+                dbRef.off();
+                dbRef = null;
+            }
+            localStorage.removeItem('study_cloud_room');
+            roomId = '';
+            const roomInput = document.getElementById('cloud-room-id');
+            if (roomInput) roomInput.value = '';
+
+            loadSavedProfiles();
+            loadDocumentsFromStorage();
+
+            updateSyncStatusUI(false, '', '로컬 저장 모드');
+            closeCloudModal();
+            showToast('클라우드 연동 해제! 로컬 서재로 초기화되었습니다.');
+        }
+
+        function loadDocument(id) {
+            const doc = documents.find(d => d.id === id);
+            if (!doc) return;
+
+            currentDocId = doc.id;
+            document.getElementById('doc-title').value = doc.title || '';
+            document.getElementById('doc-subject').value = doc.subject || '';
+            document.getElementById('doc-content').value = doc.content || '';
+            
+            updateMirrorPreview();
+            closeLibraryModal();
+            showToast('문제집을 불러왔습니다.');
+        }
+
+        function saveCurrentDoc() {
+            const title = document.getElementById('doc-title').value.trim() || '제목 없는 문제집';
+            const subject = document.getElementById('doc-subject').value.trim() || '';
+            const content = document.getElementById('doc-content').value;
+
+            if (currentDocId) {
+                const idx = documents.findIndex(d => d.id === currentDocId);
+                if (idx !== -1) {
+                    documents[idx].title = title;
+                    documents[idx].subject = subject;
+                    documents[idx].content = content;
+                    documents[idx].ownerProfile = currentProfile;
+                    documents[idx].updatedAt = new Date().toISOString();
+                } else {
+                    currentDocId = 'doc_' + Date.now();
+                    documents.push({ id: currentDocId, title, subject, ownerProfile: currentProfile, content, updatedAt: new Date().toISOString() });
+                }
+            } else {
+                currentDocId = 'doc_' + Date.now();
+                documents.push({ id: currentDocId, title, subject, ownerProfile: currentProfile, content, updatedAt: new Date().toISOString() });
+            }
+
+            saveDocumentsToStorage();
+            updateMirrorPreview();
+            showToast(dbRef ? '클라우드에 저장되었습니다.' : '서재에 저장되었습니다.');
+        }
+
+        function createNewDoc() {
+            currentDocId = null;
+            document.getElementById('doc-title').value = '';
+            document.getElementById('doc-subject').value = '';
+            document.getElementById('doc-content').value = '';
+            updateMirrorPreview();
+            document.getElementById('doc-title').focus();
+            showToast('새 문제집 작성을 시작합니다.');
+        }
+
+        function deleteDoc(id, event) {
+            if (event) event.stopPropagation();
+
+            documents = documents.filter(d => d.id !== id);
+            saveDocumentsToStorage();
+
+            if (currentDocId === id) {
+                if (documents.length > 0) {
+                    loadDocument(documents[0].id);
+                } else {
+                    createNewDoc();
+                }
+            }
+
+            renderLibraryList();
+            if (currentView === 'library-full') {
+                renderFullLibraryGrid();
+            }
+            showToast('문제집이 삭제되었습니다.');
+        }
+
+        function updateMirrorPreview() {
+            const titleInput = document.getElementById('doc-title');
+            const subjectInput = document.getElementById('doc-subject');
+            const contentInput = document.getElementById('doc-content');
+
+            if (!titleInput || !contentInput) return;
+
+            const title = titleInput.value.trim() || '제목 없는 문제집';
+            const subject = subjectInput ? (subjectInput.value.trim() || '과목 미지정') : '과목 미지정';
+            const content = contentInput.value;
+
+            const previewDisplay = document.getElementById('mirror-preview-display');
+            const previewTitle = document.getElementById('preview-title-display');
+            const previewSubject = document.getElementById('preview-subject-badge');
+            const previewBlankCountText = document.getElementById('preview-blank-count-text');
+
+            if (previewTitle) previewTitle.textContent = title;
+            if (previewSubject) {
+                previewSubject.textContent = subject;
+                if (subject === '과목 미지정' || !subject) {
+                    previewSubject.className = "w-full px-3.5 py-2 text-xs font-bold text-slate-500 bg-slate-100 border border-slate-200 rounded-xl h-10 box-border flex items-center justify-center truncate";
+                    previewSubject.textContent = "과목 미지정";
+                } else {
+                    previewSubject.className = "w-full px-3.5 py-2 text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl h-10 box-border flex items-center justify-center truncate";
+                }
+            }
+
+            if (!content.trim()) {
+                if (previewDisplay) {
+                    previewDisplay.innerHTML = '<div class="text-center py-12 text-slate-400 font-medium text-xs sm:text-sm">왼쪽 편집창에 지문을 작성하면 이곳에 실시간으로 완성된 지문이 미리 표시됩니다.</div>';
+                }
+                if (previewBlankCountText) previewBlankCountText.textContent = '빈칸 0개';
+                syncEditorAndPreviewHeights();
+                return;
+            }
+
+            let count = 0;
+            const mirrorHtml = escapeHtml(content).replace(/\[\[(.*?)\]\]/g, (match, word) => {
+                count++;
+                return `<span class="preview-blank-tag">[${word}]</span>`;
+            });
+
+            if (previewDisplay) previewDisplay.innerHTML = mirrorHtml;
+            if (previewBlankCountText) previewBlankCountText.textContent = `빈칸 ${count}개`;
+
+            syncEditorAndPreviewHeights();
+        }
+
+        function switchToEditView() {
+            currentView = 'edit';
+            document.getElementById('view-edit').classList.remove('hidden');
+            document.getElementById('view-study').classList.add('hidden');
+            document.getElementById('view-library-fullscreen').classList.add('hidden');
+
+            document.getElementById('current-view-badge').textContent = '편집 모드';
+            document.getElementById('btn-toggle-study-text').textContent = '문제 풀기';
+            document.getElementById('btn-toggle-study-icon').className = 'fa-solid fa-play text-xs';
+
+            updateMirrorPreview();
+        }
+
+        function switchToStudyView() {
+            const content = document.getElementById('doc-content').value;
+            if (!content.trim()) {
+                showToast('학습할 내용이 없습니다. 지문을 먼저 작성해 주세요.');
+                return;
+            }
+
+            currentView = 'study';
+            document.getElementById('view-edit').classList.add('hidden');
+            document.getElementById('view-study').classList.remove('hidden');
+            document.getElementById('view-library-fullscreen').classList.add('hidden');
+
+            document.getElementById('current-view-badge').textContent = '학습 진행중';
+            document.getElementById('btn-toggle-study-text').textContent = '편집 모드';
+            document.getElementById('btn-toggle-study-icon').className = 'fa-solid fa-pen-to-square text-xs';
+
+            document.getElementById('study-mode-doc-title').textContent = document.getElementById('doc-title').value.trim() || '제목 없는 문제집';
+            document.getElementById('study-mode-doc-subject').textContent = document.getElementById('doc-subject').value.trim() || '과목 미지정';
+
+            const doc = documents.find(d => d.id === currentDocId);
+            const ownerName = doc ? (doc.ownerProfile || currentProfile) : currentProfile;
+            const ownerStudyTag = document.getElementById('study-mode-doc-owner');
+            if (ownerStudyTag) ownerStudyTag.textContent = `작성자: ${ownerName}`;
+
+            renderStudyContent();
+        }
+
+        function toggleStudyView() {
+            if (currentView === 'study') {
+                switchToEditView();
+            } else {
+                switchToStudyView();
+            }
+        }
+
+        function switchToFullLibraryView() {
+            currentView = 'library-full';
+            document.getElementById('view-edit').classList.add('hidden');
+            document.getElementById('view-study').classList.add('hidden');
+            document.getElementById('view-library-fullscreen').classList.remove('hidden');
+
+            document.getElementById('current-view-badge').textContent = '서재 전체 보기';
+            renderFullLibraryGrid();
+        }
+
+        function renderStudyContent() {
+            const content = document.getElementById('doc-content').value;
+            const displayBox = document.getElementById('study-display');
+
+            if (!displayBox) return;
+
+            if (!content.trim()) {
+                displayBox.innerHTML = '<div class="text-center py-12 text-slate-400 font-medium text-xs sm:text-sm">학습할 내용이 없습니다. 지문을 먼저 작성해 주세요.</div>';
+                updateProgressBar(0, 0);
+                return;
+            }
+
+            let blankIndex = 0;
+
+            if (studyMode === 'toggle') {
+                const html = escapeHtml(content).replace(/\[\[(.*?)\]\]/g, (match, word) => {
+                    const id = `toggle-chip-${blankIndex++}`;
+                    return `<span id="${id}" class="toggle-chip toggle-hidden" data-answer="${word}" onclick="toggleBlankChip('${id}')">?</span>`;
+                });
+                displayBox.innerHTML = html;
+                updateToggleProgress();
+            } else {
+                const html = escapeHtml(content).replace(/\[\[(.*?)\]\]/g, (match, word) => {
+                    const id = `input-blank-${blankIndex++}`;
+                    const charLen = word.length;
+                    const calcWidth = Math.max(2.4, charLen * 1.15 + 0.6);
+
+                    return `<input type="text" id="${id}" data-answer="${word}" data-index="${blankIndex-1}"
+                        style="width: ${calcWidth}em;"
+                        class="inline-blank-input input-default shadow-2xs"
+                        oninput="gradeSingleInput('${id}')"
+                        onkeydown="handleInputKeyDown(event, ${blankIndex-1})"
+                        title="정답 힌트: ${word.length}글자"
+                        autocomplete="off" spellcheck="false" placeholder="?" />`;
+                });
+                displayBox.innerHTML = html;
+                updateInputProgress();
+            }
+        }
+
+        function toggleBlankChip(id) {
+            const chip = document.getElementById(id);
+            if (!chip) return;
+
+            const answer = chip.getAttribute('data-answer');
+            if (chip.classList.contains('toggle-hidden')) {
+                chip.classList.remove('toggle-hidden');
+                chip.classList.add('toggle-revealed');
+                chip.textContent = answer;
+            } else {
+                chip.classList.remove('toggle-revealed');
+                chip.classList.add('toggle-hidden');
+                chip.textContent = '?';
+            }
+            updateToggleProgress();
+        }
+
+        function revealAllToggleBlanks() {
+            const chips = document.querySelectorAll('#study-display .toggle-chip');
+            chips.forEach(chip => {
+                const answer = chip.getAttribute('data-answer');
+                chip.classList.remove('toggle-hidden');
+                chip.classList.add('toggle-revealed');
+                chip.textContent = answer;
+            });
+            updateToggleProgress();
+        }
+
+        function hideAllToggleBlanks() {
+            const chips = document.querySelectorAll('#study-display .toggle-chip');
+            chips.forEach(chip => {
+                chip.classList.remove('toggle-revealed');
+                chip.classList.add('toggle-hidden');
+                chip.textContent = '?';
+            });
+            updateToggleProgress();
+        }
+
+        function updateToggleProgress() {
+            const total = document.querySelectorAll('#study-display .toggle-chip').length;
+            const revealed = document.querySelectorAll('#study-display .toggle-revealed').length;
+            updateProgressBar(revealed, total);
+        }
+
+        function gradeSingleInput(inputId) {
+            const input = document.getElementById(inputId);
+            if (!input) return;
+
+            const userVal = input.value.trim().toLowerCase();
+            const correctVal = input.getAttribute('data-answer').trim().toLowerCase();
+            const originalAnswer = input.getAttribute('data-answer');
+
+            if (userVal === '') {
+                input.className = 'inline-blank-input input-default shadow-2xs';
+                input.title = `정답 힌트: ${originalAnswer.length}글자`;
+            } else if (userVal === correctVal) {
+                input.className = 'inline-blank-input input-correct shadow-2xs';
+                input.title = `정답! (${originalAnswer})`;
+            } else {
+                input.className = 'inline-blank-input input-incorrect shadow-2xs';
+                input.title = `틀림 (올바른 정답: ${originalAnswer})`;
+            }
+
+            updateInputProgress();
+        }
+
+        function handleInputKeyDown(e, currentIndex) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                const nextInput = document.getElementById(`input-blank-${currentIndex + 1}`);
+                if (nextInput) {
+                    nextInput.focus();
+                } else {
+                    gradeAllInputs();
+                }
+            }
+        }
+
+        function gradeAllInputs() {
+            const inputs = document.querySelectorAll('#study-display .inline-blank-input');
+            let correctCount = 0;
+
+            inputs.forEach(input => {
+                gradeSingleInput(input.id);
+                const userVal = input.value.trim().toLowerCase();
+                const correctVal = input.getAttribute('data-answer').trim().toLowerCase();
+                if (userVal === correctVal && userVal !== '') {
+                    correctCount++;
+                }
+            });
+
+            if (inputs.length > 0) {
+                showToast(`채점 완료! ${inputs.length}개 중 ${correctCount}개 맞았습니다.`);
+            }
+        }
+
+        function showInputAnswers() {
+            const inputs = document.querySelectorAll('#study-display .inline-blank-input');
+            inputs.forEach(input => {
+                const answer = input.getAttribute('data-answer');
+                input.value = answer;
+                gradeSingleInput(input.id);
+            });
+            showToast('모든 정답이 입력되었습니다.');
+        }
+
+        function resetInputs() {
+            const inputs = document.querySelectorAll('#study-display .inline-blank-input');
+            inputs.forEach(input => {
+                input.value = '';
+                gradeSingleInput(input.id);
+            });
+            showToast('입력값이 초기화되었습니다.');
+        }
+
+        function updateInputProgress() {
+            const inputs = document.querySelectorAll('#study-display .inline-blank-input');
+            let correctCount = 0;
+            inputs.forEach(input => {
+                const userVal = input.value.trim().toLowerCase();
+                const correctVal = input.getAttribute('data-answer').trim().toLowerCase();
+                if (userVal === correctVal && userVal !== '') {
+                    correctCount++;
+                }
+            });
+            updateProgressBar(correctCount, inputs.length);
+        }
+
+        function switchStudyMode(mode) {
+            studyMode = mode;
+            const tabToggle = document.getElementById('tab-toggle');
+            const tabInput = document.getElementById('tab-input');
+            const toggleControls = document.getElementById('toggle-controls');
+            const inputControls = document.getElementById('input-controls');
+
+            if (mode === 'toggle') {
+                tabToggle.className = 'px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg text-xs font-bold transition-all shadow-xs bg-white text-indigo-700';
+                tabInput.className = 'px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all';
+                toggleControls.classList.remove('hidden');
+                inputControls.classList.add('hidden');
+            } else {
+                tabInput.className = 'px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg text-xs font-bold transition-all shadow-xs bg-white text-indigo-700';
+                tabToggle.className = 'px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all';
+                inputControls.classList.remove('hidden');
+                toggleControls.classList.add('hidden');
+            }
+
+            renderStudyContent();
+        }
+
+        function updateProgressBar(current, total) {
+            const bar = document.getElementById('progress-bar');
+            const text = document.getElementById('progress-text');
+            if (!bar || !text) return;
+
+            const percent = total > 0 ? Math.round((current / total) * 100) : 0;
+            bar.style.width = `${percent}%`;
+            text.textContent = `${percent}% (${current}/${total})`;
+        }
+
+        function makeSelectionBlank() {
+            const textarea = document.getElementById('doc-content');
+            const start = textarea.selectionStart;
+            const end = textarea.selectionEnd;
+
+            if (start === end) {
+                showToast('빈칸으로 지정할 단어를 드래그하여 선택해주세요.');
+                return;
+            }
+
+            const selectedText = textarea.value.substring(start, end);
+            const newText = `[[${selectedText}]]`;
+
+            textarea.value = textarea.value.substring(0, start) + newText + textarea.value.substring(end);
+            textarea.selectionStart = start;
+            textarea.selectionEnd = start + newText.length;
+            textarea.focus();
+
+            updateMirrorPreview();
+        }
+
+        function autoGenerateBlanks() {
+            const textarea = document.getElementById('doc-content');
+            let content = textarea.value;
+
+            if (!content.trim()) {
+                showToast('내용을 먼저 입력해주세요.');
+                return;
+            }
+
+            content = content.replace(/\[\[(.*?)\]\]/g, '$1');
+            
+            content = content.replace(/(["'‘“]([^"'’”]+)["'’”])/g, '[[$2]]')
+                             .replace(/([가-힣]{2,6}(?:절차|성질|처분|행위|권|법|원칙|효력|상대방|요건))/g, '[[$1]]');
+
+            textarea.value = content;
+            updateMirrorPreview();
+            showToast('주요 키워드에 자동 빈칸이 적용되었습니다.');
+        }
+
+        function removeAllBlanks() {
+            const textarea = document.getElementById('doc-content');
+            textarea.value = textarea.value.replace(/\[\[(.*?)\]\]/g, '$1');
+            updateMirrorPreview();
+            showToast('모든 빈칸 표시가 제거되었습니다.');
+        }
+
+        function openLibraryModal() {
+            renderLibraryList();
+            document.getElementById('library-modal').classList.remove('hidden');
+        }
+
+        function closeLibraryModal() {
+            document.getElementById('library-modal').classList.add('hidden');
+        }
+
+        function renderLibraryList() {
+            const listEl = document.getElementById('library-list');
+            if (!listEl) return;
+
+            if (documents.length === 0) {
+                listEl.innerHTML = '<div class="text-center py-8 text-slate-400 text-xs">저장된 문제집이 없습니다.</div>';
+                return;
+            }
+
+            listEl.innerHTML = documents.map(doc => `
+                <div onclick="loadDocument('${doc.id}'); switchToEditView();" 
+                    class="p-3 bg-slate-50 hover:bg-indigo-50/50 border ${doc.id === currentDocId ? 'border-indigo-500 bg-indigo-50/30' : 'border-slate-200'} rounded-xl cursor-pointer transition-all flex items-center justify-between group">
+                    <div class="flex-1 min-w-0 pr-2">
+                        <div class="flex items-center gap-1.5 mb-0.5">
+                            <span class="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.2 rounded border border-indigo-100">${escapeHtml(doc.subject || '과목 미지정')}</span>
+                            <span class="text-[10px] font-bold text-purple-700 bg-purple-50 px-1.5 py-0.2 rounded border border-purple-100">${escapeHtml(doc.ownerProfile || '사용자1')}</span>
+                        </div>
+                        <h4 class="font-bold text-xs sm:text-sm text-slate-800 truncate">${escapeHtml(doc.title)}</h4>
+                        <p class="text-[10px] text-slate-400 mt-0.5">${new Date(doc.updatedAt).toLocaleDateString()} 저장</p>
+                    </div>
+                    <button onclick="deleteDoc('${doc.id}', event)" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg opacity-80 group-hover:opacity-100 transition-opacity">
+                        <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function renderFullLibraryGrid() {
+            const gridEl = document.getElementById('full-library-grid');
+            const subjectFilterEl = document.getElementById('library-subject-filter');
+            const ownerFilterEl = document.getElementById('library-owner-filter');
+            if (!gridEl) return;
+
+            const subjects = Array.from(new Set(documents.map(d => d.subject || '과목 미지정'))).filter(Boolean);
+            const currentSelectedSubject = subjectFilterEl ? subjectFilterEl.value : 'ALL';
+            
+            if (subjectFilterEl) {
+                subjectFilterEl.innerHTML = `<option value="ALL">모든 과목 전체보기</option>` + 
+                    subjects.map(s => `<option value="${escapeHtml(s)}" ${s === currentSelectedSubject ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('');
+            }
+
+            const currentSelectedOwner = ownerFilterEl ? ownerFilterEl.value : 'ALL';
+            if (ownerFilterEl) {
+                ownerFilterEl.innerHTML = `<option value="ALL">모든 작성자 보기</option>` + 
+                    profiles.map(p => `<option value="${escapeHtml(p)}" ${p === currentSelectedOwner ? 'selected' : ''}>${escapeHtml(p)}</option>`).join('');
+            }
+
+            const query = (document.getElementById('library-search-input').value || '').toLowerCase().trim();
+
+            const filtered = documents.filter(doc => {
+                const matchQuery = doc.title.toLowerCase().includes(query) || 
+                                   (doc.subject && doc.subject.toLowerCase().includes(query)) || 
+                                   doc.content.toLowerCase().includes(query);
+                const matchSubject = currentSelectedSubject === 'ALL' || (doc.subject || '과목 미지정') === currentSelectedSubject;
+                const matchOwner = currentSelectedOwner === 'ALL' || (doc.ownerProfile || profiles[0]) === currentSelectedOwner;
+                return matchQuery && matchSubject && matchOwner;
+            });
+
+            if (filtered.length === 0) {
+                gridEl.innerHTML = `
+                    <div class="col-span-full py-16 text-center text-slate-400 bg-white rounded-2xl border border-slate-200">
+                        <i class="fa-solid fa-folder-open text-3xl mb-2 text-slate-300"></i>
+                        <p class="text-sm font-medium">저장된 문제집이 없습니다.</p>
+                    </div>`;
+                return;
+            }
+
+            gridEl.innerHTML = filtered.map(doc => {
+                const blankMatches = (doc.content.match(/\[\[(.*?)\]\]/g) || []).length;
+                const cleanPreview = doc.content.replace(/\[\[(.*?)\]\]/g, '$1').slice(0, 100);
+
+                return `
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs hover:shadow-md transition-all p-4 sm:p-5 flex flex-col justify-between group">
+                        <div>
+                            <div class="flex items-start justify-between gap-2 mb-2">
+                                <div>
+                                    <div class="flex items-center gap-1 mb-1">
+                                        <span class="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-100">${escapeHtml(doc.subject || '과목 미지정')}</span>
+                                        <span class="text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full border border-purple-100">작성: ${escapeHtml(doc.ownerProfile || '사용자1')}</span>
+                                    </div>
+                                    <h3 class="font-bold text-sm sm:text-base text-slate-800 group-hover:text-indigo-600 transition-colors line-clamp-1">${escapeHtml(doc.title)}</h3>
+                                </div>
+                                <span class="text-[10px] font-bold bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-full whitespace-nowrap">빈칸 ${blankMatches}개</span>
+                            </div>
+                            <p class="text-xs text-slate-500 leading-relaxed line-clamp-3 mb-4">${escapeHtml(cleanPreview)}...</p>
+                        </div>
+
+                        <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
+                            <span class="text-[10px] text-slate-400">${new Date(doc.updatedAt).toLocaleDateString()}</span>
+                            <div class="flex items-center gap-1.5">
+                                <button onclick="loadDocument('${doc.id}'); switchToEditView();" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition-colors">
+                                    편집
+                                </button>
+                                <button onclick="loadDocument('${doc.id}'); switchToStudyView();" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg shadow-xs transition-colors">
+                                    🚀 공부 시작
+                                </button>
+                                <button onclick="deleteDoc('${doc.id}', event)" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg transition-colors">
+                                    <i class="fa-solid fa-trash-can text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function toggleJsonBackupMenu(event) {
+            if (event) event.stopPropagation();
+            const menu = document.getElementById('json-backup-menu');
+            if (menu) menu.classList.toggle('hidden');
+        }
+
+        function closeJsonBackupMenu() {
+            const menu = document.getElementById('json-backup-menu');
+            if (menu) menu.classList.add('hidden');
+        }
+
+        document.addEventListener('click', (e) => {
+            const menu = document.getElementById('json-backup-menu');
+            if (menu && !menu.contains(e.target)) {
+                menu.classList.add('hidden');
+            }
+        });
+
+        function exportData() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(documents, null, 2));
+            const downloadAnchor = document.createElement('a');
+            downloadAnchor.setAttribute("href", dataStr);
+            downloadAnchor.setAttribute("download", `주관식_학습문제집_백업_${new Date().toISOString().slice(0,10)}.json`);
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+            showToast('내 컴퓨터에 백업 파일(JSON)이 다운로드되었습니다.');
+        }
+
+        function importDataTrigger() {
+            document.getElementById('import-file-input').click();
+        }
+
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const importedDocs = JSON.parse(e.target.result);
+                    if (Array.isArray(importedDocs)) {
+                        documents = importedDocs;
+                        saveDocumentsToStorage();
+                        if (documents.length > 0) loadDocument(documents[0].id);
+                        showToast('백업 파일에서 문제집을 불러왔습니다.');
+                    } else {
+                        showToast('올바르지 않은 백업 파일 형식입니다.');
+                    }
+                } catch (err) {
+                    showToast('파일을 읽는 중 오류가 발생했습니다.');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            const map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return text.replace(/[&<>"']/g, m => map[m]);
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-msg');
+            if (!toast || !toastMsg) return;
+
+            toastMsg.textContent = msg;
+            toast.classList.remove('opacity-0', 'translate-y-2', 'pointer-events-none');
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2', 'pointer-events-none');
+            }, 2500);
+        }
+    </script>
+</body>
+</html>
